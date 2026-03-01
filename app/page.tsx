@@ -270,12 +270,107 @@ function Navbar() {
    HERO EDITOR MOCKUP
 ───────────────────────────────────────────── */
 function EditorMockup() {
-  const steps = [
-    { label: "Silence removed", done: true },
-    { label: "Color graded", done: true },
-    { label: "Adding captions...", done: false, active: true },
-    { label: "Exporting", done: false },
+  const STEPS = [
+    { label: "Analyzing footage" },
+    { label: "Silence removed" },
+    { label: "Color graded" },
+    { label: "Adding captions" },
+    { label: "Music synced" },
+    { label: "Exporting" },
   ];
+
+  const [activeStep, setActiveStep] = useState(0);
+  const [tcFrame, setTcFrame]       = useState(720); // start mid-clip
+
+  // Sequential step loop — advances every 1.8 s, wraps back to 0
+  useEffect(() => {
+    const id = setInterval(
+      () => setActiveStep((p) => (p + 1) % STEPS.length),
+      1800,
+    );
+    return () => clearInterval(id);
+  }, [STEPS.length]);
+
+  // Timecode ticker — 24 fps
+  useEffect(() => {
+    const id = setInterval(() => setTcFrame((p) => p + 1), 1000 / 24);
+    return () => clearInterval(id);
+  }, []);
+
+  const FPS   = 24;
+  const fr    = tcFrame % FPS;
+  const secs  = Math.floor(tcFrame / FPS) % 60;
+  const mins  = Math.floor(tcFrame / (FPS * 60)) % 60;
+  const tc    = `00:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}:${String(fr).padStart(2, "0")}`;
+
+  // ── Timeline data ──────────────────────────────────────────────────
+  const TRACKS: {
+    label: string;
+    h: number;
+    clips: { w: number; color: string; label?: string; isGap?: boolean }[];
+  }[] = [
+    {
+      label: "VID",
+      h: 28,
+      clips: [
+        { w: 56, color: "#3b54d4", label: "Intro" },
+        { w: 6,  color: "transparent", isGap: true },
+        { w: 38, color: "#2e47c7", label: "B-Roll" },
+        { w: 10, color: "transparent", isGap: true },
+        { w: 70, color: "#3b54d4", label: "Interview A" },
+        { w: 5,  color: "transparent", isGap: true },
+        { w: 30, color: "#5b74f4", label: "CU" },
+        { w: 8,  color: "transparent", isGap: true },
+        { w: 44, color: "#2e47c7", label: "B-Roll 2" },
+        { w: 5,  color: "transparent", isGap: true },
+        { w: 82, color: "#3b54d4", label: "Outro" },
+      ],
+    },
+    {
+      label: "AUD",
+      h: 22,
+      clips: [
+        { w: 56, color: "#1e7a4a" },
+        { w: 6,  color: "transparent", isGap: true },
+        { w: 38, color: "#1e7a4a" },
+        { w: 10, color: "transparent", isGap: true },
+        { w: 70, color: "#25a060" },
+        { w: 5,  color: "transparent", isGap: true },
+        { w: 30, color: "#1e7a4a" },
+        { w: 8,  color: "transparent", isGap: true },
+        { w: 44, color: "#1e7a4a" },
+        { w: 5,  color: "transparent", isGap: true },
+        { w: 82, color: "#25a060" },
+      ],
+    },
+    {
+      label: "MUS",
+      h: 18,
+      clips: [
+        { w: 205, color: "#a0620a", label: "energetic_loop.mp3" },
+        { w: 4,   color: "transparent", isGap: true },
+        { w: 145, color: "#b87316", label: "outro_fade.mp3" },
+      ],
+    },
+    {
+      label: "FX",
+      h: 14,
+      clips: [
+        { w: 12, color: "#7c3aed" },
+        { w: 48, color: "transparent", isGap: true },
+        { w: 12, color: "#7c3aed" },
+        { w: 64, color: "transparent", isGap: true },
+        { w: 12, color: "#7c3aed" },
+        { w: 24, color: "transparent", isGap: true },
+        { w: 12, color: "#7c3aed" },
+        { w: 88, color: "transparent", isGap: true },
+        { w: 20, color: "#9d6ef5" },
+      ],
+    },
+  ];
+
+  // Ruler timestamps
+  const RULER_MARKS = ["00:00", "00:15", "00:30", "00:45", "01:00", "01:15"];
 
   return (
     <motion.div
@@ -290,52 +385,58 @@ function EditorMockup() {
         boxShadow: `0 40px 120px rgba(0,0,0,0.8), 0 0 60px rgba(0,255,209,0.06)`,
       }}
     >
-      {/* Floating badge */}
-      <motion.div
-        animate={{ y: [0, -4, 0] }}
-        transition={{ repeat: Infinity, duration: 3, ease: "easeInOut" }}
-        className="absolute top-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold"
-        style={{
-          background: "rgba(0,255,209,0.12)",
-          border: `1px solid rgba(0,255,209,0.3)`,
-          color: ACCENT,
-          fontFamily: "var(--font-syne)",
-        }}
-      >
-        <span
-          className="w-2 h-2 rounded-full pulse-glow"
-          style={{ background: ACCENT }}
-        />
-        AI Processing • 00:02:14 saved
-      </motion.div>
-
-      {/* Top bar */}
+      {/* ── Top bar ─────────────────────────────────────────────── */}
       <div
-        className="flex items-center gap-3 px-4 py-3 border-b"
-        style={{ borderBottomColor: BORDER }}
+        className="flex items-center gap-3 px-4 py-2.5 border-b"
+        style={{ borderBottomColor: BORDER, background: "rgba(0,0,0,0.2)" }}
       >
-        <div className="flex gap-1.5">
+        {/* Traffic lights */}
+        <div className="flex gap-1.5 flex-shrink-0">
           <div className="w-3 h-3 rounded-full" style={{ background: DANGER }} />
           <div className="w-3 h-3 rounded-full" style={{ background: "#F5A623" }} />
           <div className="w-3 h-3 rounded-full" style={{ background: "#27C940" }} />
         </div>
+
+        {/* Filename */}
         <span
-          className="text-xs mx-auto"
+          className="text-xs flex-1 text-center truncate"
           style={{ color: MUTED, fontFamily: "var(--font-inter)" }}
         >
           fdc_rawfootage.mp4
         </span>
+
+        {/* Resolution + FPS */}
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span
+            className="text-xs px-2 py-0.5 rounded font-semibold"
+            style={{
+              background: "rgba(0,255,209,0.08)",
+              border: `1px solid rgba(0,255,209,0.2)`,
+              color: ACCENT,
+              fontFamily: "var(--font-syne)",
+              letterSpacing: "0.02em",
+            }}
+          >
+            4K&nbsp;·&nbsp;60fps&nbsp;·&nbsp;H.264
+          </span>
+          {/* Live timecode */}
+          <span
+            className="text-xs tabular-nums font-mono"
+            style={{ color: "#555", minWidth: "88px", textAlign: "right" }}
+          >
+            {tc}
+          </span>
+        </div>
       </div>
 
-      {/* Preview area */}
-      <div className="flex gap-px relative" style={{ height: "180px", background: "rgba(0,0,0,0.5)" }}>
+      {/* ── Preview ─────────────────────────────────────────────── */}
+      <div className="flex gap-px relative" style={{ height: "176px", background: "rgba(0,0,0,0.5)" }}>
         {/* RAW side */}
         <div className="relative flex-1 overflow-hidden flex items-end">
           <div
             className="absolute inset-0"
             style={{
-              background:
-                "linear-gradient(135deg, #2a1a0e 0%, #1a0a0a 40%, #0e1520 70%, #080808 100%)",
+              background: "linear-gradient(135deg, #2a1a0e 0%, #1a0a0a 40%, #0e1520 70%, #080808 100%)",
               filter: "contrast(1.4) saturate(0.3) brightness(0.6)",
             }}
           />
@@ -345,6 +446,7 @@ function EditorMockup() {
               backgroundImage: `repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(255,255,255,0.02) 3px, rgba(255,255,255,0.02) 4px)`,
             }}
           />
+          {/* Label */}
           <span
             className="relative z-10 text-xs font-bold m-2 px-2 py-0.5 rounded"
             style={{
@@ -369,25 +471,18 @@ function EditorMockup() {
           />
           <div
             className="relative w-5 h-5 rounded-full border-2 flex items-center justify-center"
-            style={{
-              background: "#1a1a1a",
-              borderColor: "rgba(255,255,255,0.6)",
-            }}
+            style={{ background: "#1a1a1a", borderColor: "rgba(255,255,255,0.6)" }}
           >
-            <div
-              className="w-1.5 h-1.5 rounded-full"
-              style={{ background: "rgba(255,255,255,0.8)" }}
-            />
+            <div className="w-1.5 h-1.5 rounded-full" style={{ background: "rgba(255,255,255,0.8)" }} />
           </div>
         </div>
 
         {/* EDITED side */}
-        <div className="relative flex-1 overflow-hidden flex items-end">
+        <div className="relative flex-1 overflow-hidden flex items-end justify-between p-2">
           <div
             className="absolute inset-0"
             style={{
-              background:
-                "linear-gradient(135deg, #0a2a1a 0%, #091a2a 40%, #1a0a2a 70%, #0a0a18 100%)",
+              background: "linear-gradient(135deg, #0a2a1a 0%, #091a2a 40%, #1a0a2a 70%, #0a0a18 100%)",
               filter: "contrast(1.1) saturate(1.4) brightness(0.9)",
             }}
           />
@@ -397,7 +492,7 @@ function EditorMockup() {
             style={{ background: `linear-gradient(90deg, transparent, ${ACCENT}, transparent)` }}
           />
           <span
-            className="relative z-10 text-xs font-bold m-2 px-2 py-0.5 rounded"
+            className="relative z-10 text-xs font-bold px-2 py-0.5 rounded"
             style={{
               background: "rgba(0,255,209,0.15)",
               border: `1px solid rgba(0,255,209,0.4)`,
@@ -407,79 +502,199 @@ function EditorMockup() {
           >
             EDITED
           </span>
-        </div>
-      </div>
-
-      {/* Timeline */}
-      <div
-        className="px-4 py-3 border-t relative overflow-hidden"
-        style={{ borderTopColor: BORDER }}
-      >
-        <div className="flex gap-1 mb-2" style={{ height: "28px" }}>
-          {[
-            { w: "w-24", color: "bg-purple-600/70" },
-            { w: "w-16", color: "bg-blue-600/70" },
-            { w: "w-20", color: "bg-green-600/70" },
-            { w: "w-12", color: "bg-yellow-600/70" },
-            { w: "w-28", color: "bg-red-600/70" },
-            { w: "w-10", color: "bg-pink-600/70" },
-            { w: "w-20", color: "bg-teal-600/70" },
-            { w: "w-16", color: "bg-orange-600/70" },
-            { w: "w-14", color: "bg-indigo-600/70" },
-          ].map((clip, i) => (
-            <div
-              key={i}
-              className={`${clip.w} ${clip.color} rounded-sm border border-white/10 flex-shrink-0`}
-            />
-          ))}
-        </div>
-        {/* Playhead */}
-        <div className="playhead absolute top-3 w-px h-8" style={{ background: DANGER }}>
-          <div
-            className="w-2 h-2 rounded-full absolute -top-1 -translate-x-1/2"
-            style={{ background: DANGER }}
-          />
-        </div>
-      </div>
-
-      {/* AI Status */}
-      <div
-        className="flex items-center gap-2 px-4 py-3 border-t flex-wrap"
-        style={{ borderTopColor: BORDER, background: "rgba(0,0,0,0.3)" }}
-      >
-        {steps.map((s, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs"
+          {/* 4K badge in corner */}
+          <span
+            className="relative z-10 text-xs font-bold px-2 py-0.5 rounded"
             style={{
-              background: s.active
-                ? "rgba(0,255,209,0.1)"
-                : s.done
-                ? "rgba(255,255,255,0.04)"
-                : "rgba(255,255,255,0.02)",
-              border: s.active
-                ? `1px solid rgba(0,255,209,0.3)`
-                : `1px solid ${BORDER}`,
-              color: s.active ? ACCENT : s.done ? "#888" : "#444",
-              fontFamily: "var(--font-inter)",
-              boxShadow: s.active ? `0 0 12px rgba(0,255,209,0.2)` : "none",
+              background: "rgba(0,0,0,0.5)",
+              border: `1px solid rgba(255,255,255,0.12)`,
+              color: "#aaa",
+              fontFamily: "var(--font-syne)",
+              fontSize: "10px",
             }}
           >
-            {s.done ? (
-              <CheckCircle2 size={11} style={{ color: ACCENT }} />
-            ) : s.active ? (
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+            3840×2160
+          </span>
+        </div>
+      </div>
+
+      {/* ── Timeline ────────────────────────────────────────────── */}
+      <div
+        className="border-t relative overflow-hidden"
+        style={{ borderTopColor: BORDER, background: "rgba(8,8,8,0.8)" }}
+      >
+        {/* Ruler */}
+        <div
+          className="flex items-center border-b pl-9 overflow-hidden"
+          style={{ borderBottomColor: BORDER, height: "18px" }}
+        >
+          {RULER_MARKS.map((mark, i) => (
+            <div
+              key={i}
+              className="flex-shrink-0 flex items-center"
+              style={{ width: i === 0 ? "62px" : "66px" }}
+            >
+              <span style={{ fontSize: "9px", color: "#3a3a3a", fontFamily: "var(--font-inter)" }}>
+                {mark}
+              </span>
+              <div className="flex-1 h-px" style={{ background: BORDER }} />
+            </div>
+          ))}
+        </div>
+
+        {/* Tracks */}
+        <div className="flex flex-col gap-1 py-2 px-2 relative">
+          {TRACKS.map((track, ti) => (
+            <div key={ti} className="flex items-center gap-1.5">
+              {/* Track label */}
+              <span
+                className="text-center flex-shrink-0 font-bold rounded"
+                style={{
+                  fontSize: "8px",
+                  color: "#3a3a3a",
+                  fontFamily: "var(--font-syne)",
+                  width: "26px",
+                  letterSpacing: "0.05em",
+                }}
               >
-                <Loader2 size={11} />
-              </motion.div>
-            ) : (
-              <span className="w-2.5 h-2.5 rounded-full border border-current inline-block" />
-            )}
-            {s.label}
+                {track.label}
+              </span>
+              {/* Clips row */}
+              <div className="flex items-center overflow-hidden" style={{ height: `${track.h}px`, flex: 1 }}>
+                {track.clips.map((clip, ci) => {
+                  if (clip.isGap) {
+                    return (
+                      <div
+                        key={ci}
+                        className="flex-shrink-0 h-full"
+                        style={{ width: `${clip.w}px` }}
+                      />
+                    );
+                  }
+                  return (
+                    <div
+                      key={ci}
+                      className="flex-shrink-0 h-full flex items-center overflow-hidden rounded-sm relative"
+                      style={{
+                        width: `${clip.w}px`,
+                        background: clip.color,
+                        border: `1px solid rgba(255,255,255,0.08)`,
+                      }}
+                    >
+                      {/* Audio waveform squiggle for AUD track */}
+                      {track.label === "AUD" && (
+                        <div className="absolute inset-0 flex items-center px-1 overflow-hidden">
+                          {Array.from({ length: Math.floor(clip.w / 3) }).map((_, wi) => (
+                            <div
+                              key={wi}
+                              className="flex-shrink-0 w-px mx-px rounded-full"
+                              style={{
+                                height: `${30 + ((wi * 13 + ti * 7) % 40)}%`,
+                                background: "rgba(255,255,255,0.35)",
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {/* Clip label */}
+                      {clip.label && clip.w > 30 && (
+                        <span
+                          className="relative z-10 px-1.5 truncate"
+                          style={{
+                            fontSize: "9px",
+                            color: "rgba(255,255,255,0.75)",
+                            fontFamily: "var(--font-syne)",
+                            fontWeight: 600,
+                          }}
+                        >
+                          {clip.label}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* Playhead — cuts through all tracks */}
+          <div
+            className="playhead absolute top-0 bottom-0 w-px pointer-events-none"
+            style={{ background: DANGER, zIndex: 10 }}
+          >
+            {/* Triangle head */}
+            <div
+              className="absolute -top-0.5 -translate-x-1/2"
+              style={{
+                width: 0,
+                height: 0,
+                borderLeft: "5px solid transparent",
+                borderRight: "5px solid transparent",
+                borderTop: `6px solid ${DANGER}`,
+              }}
+            />
           </div>
-        ))}
+        </div>
+      </div>
+
+      {/* ── AI Steps — sequential loop ──────────────────────────── */}
+      <div
+        className="flex items-center gap-1.5 px-4 py-3 border-t flex-wrap"
+        style={{ borderTopColor: BORDER, background: "rgba(0,0,0,0.35)" }}
+      >
+        {STEPS.map((s, i) => {
+          const isDone   = i < activeStep;
+          const isActive = i === activeStep;
+          return (
+            <motion.div
+              key={i}
+              animate={
+                isActive
+                  ? { boxShadow: ["0 0 0px rgba(0,255,209,0)", "0 0 14px rgba(0,255,209,0.35)", "0 0 0px rgba(0,255,209,0)"] }
+                  : { boxShadow: "0 0 0px rgba(0,255,209,0)" }
+              }
+              transition={isActive ? { repeat: Infinity, duration: 1.4 } : {}}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs flex-shrink-0"
+              style={{
+                background: isActive
+                  ? "rgba(0,255,209,0.10)"
+                  : isDone
+                  ? "rgba(255,255,255,0.04)"
+                  : "rgba(255,255,255,0.02)",
+                border: isActive
+                  ? `1px solid rgba(0,255,209,0.35)`
+                  : isDone
+                  ? `1px solid rgba(255,255,255,0.1)`
+                  : `1px solid ${BORDER}`,
+                color: isActive ? ACCENT : isDone ? "#666" : "#333",
+                fontFamily: "var(--font-inter)",
+              }}
+            >
+              {isDone ? (
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 400, damping: 15 }}
+                >
+                  <CheckCircle2 size={11} style={{ color: "#00aa88" }} />
+                </motion.div>
+              ) : isActive ? (
+                <motion.div
+                  animate={{ rotate: 360 }}
+                  transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }}
+                >
+                  <Loader2 size={11} />
+                </motion.div>
+              ) : (
+                <span
+                  className="inline-block rounded-full border"
+                  style={{ width: "11px", height: "11px", borderColor: "currentColor" }}
+                />
+              )}
+              <span>{s.label}</span>
+            </motion.div>
+          );
+        })}
       </div>
     </motion.div>
   );
